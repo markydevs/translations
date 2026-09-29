@@ -2,7 +2,7 @@
 
 **One‑file CLI that cleans scholarly PDFs, smart‑OCRs when needed, preserves non‑Latin scripts via masking, splits footnotes, and exports bilingual DOCX or Markdown.**
 
-> Built around a single script (`translate.py`, see below) powered by `ocrmypdf` + `tesseract`, `pdfminer.six` / `PyPDF2`, `python-docx`, and the OpenAI API.
+> Built around a single script (`translation.py`, see below) powered by `ocrmypdf` + `tesseract`, `pdfminer.six` / `PyPDF2`, `python-docx`, and the OpenAI API.
 
 ---
 
@@ -34,8 +34,6 @@
 
 ```bash
 pip install -r requirements.txt
-# or
-pip install -e .
 ```
 
 **OpenAI:**
@@ -51,19 +49,19 @@ export OPENAI_API_KEY=sk-...   # macOS/Linux
 
 ```bash
 # Translate a single PDF → bilingual DOCX in ./out
-python translate.py path/to/file.pdf --tgt en --format docx
+python translation.py path/to/file.pdf --tgt en --format docx
 
 # Translation‑only (no Original column) → Markdown
-python translate.py file.pdf --translation-only --format md
+python translation.py file.pdf --translation-only --format md
 
-# Force full OCR if Smart‑OCR says the text layer is missing real Greek/Syriac
-python translate.py file.pdf --no-skip-ocr --smart-ocr --ocr-langs "eng,lat,fra,ell,grc"
+# Force OCR for every page when the embedded text layer is unreliable
+python translation.py file.pdf --no-skip-ocr --force-ocr-all --ocr-langs "eng,lat,fra,ell,grc"
 
 # Skip front matter that looks like running heads / title pages
-python translate.py file.pdf --skip-front-matter
+python translation.py file.pdf --skip-front-matter
 
 # Resume from page 37 and autosave every 2 pages
-python translate.py file.pdf --resume-from 37 --autosave-every 2
+python translation.py file.pdf --resume-from 37 --autosave-every 2
 ```
 
 Output is written to `out/<file>_translated.docx` (or `.md`).
@@ -119,22 +117,22 @@ Output is written to `out/<file>_translated.docx` (or `.md`).
 * **CSCO/PG volumes with heavy apparatus → Translation w/ footnotes siphoned**
 
   ```bash
-  python translate.py csco.pdf --apparatus footnotes --footnote-split strict --format docx
+  python translation.py csco.pdf --apparatus footnotes --footnote-split strict --format docx
   ```
 * **Latin prose with occasional Greek, keep apparatus in body**
 
   ```bash
-  python translate.py text.pdf --apparatus keep --smart-ocr --ocr-langs "eng,lat,ell"
+  python translation.py text.pdf --apparatus keep --smart-ocr --ocr-langs "eng,lat,ell"
   ```
 * **Large binder directory**
 
   ```bash
-  python translate.py ./binder --out-dir out --autosave-every 1 --resume-from 1
+  python translation.py ./binder --out-dir out --autosave-every 1 --resume-from 1
   ```
 * **Arabic/Hebrew originals (Right‑to‑Left Original column)**
 
   ```bash
-  python translate.py arabic.pdf --rtl-original --preserve-scripts "hebrew" --format docx
+  python translation.py arabic.pdf --rtl-original --preserve-scripts "hebrew" --format docx
   ```
 
 ---
@@ -142,7 +140,7 @@ Output is written to `out/<file>_translated.docx` (or `.md`).
 ## 🧠 How it works (pipeline)
 
 1. **Text layer probe** → `pdfminer.six`/`PyPDF2` extraction; ligature normalization; hyphen fix; punctuation spacing.
-2. **Smart‑OCR** → if Greek/Syriac are *mentioned* (`P. Gr.`, `SYR.`, graece) but no 3‑char runs exist, re‑run with `--force-ocr`.
+2. **Smart‑OCR** → if Greek/Syriac are *mentioned* (`P. Gr.`, `SYR.`, graece) but no 3-character runs exist, OCR is used; `--force-ocr-all` is the manual override.
 3. **Edition cleanup** → strip running heads/footers and apparatus lines; conservative footnote bottom‑window split.
 4. **Headings** → detect/peel `CAPUT …`; optional `CHAPTER N` normalization.
 5. **Chunking** → paragraphs → chunks (body & notes) with max char budgets.
