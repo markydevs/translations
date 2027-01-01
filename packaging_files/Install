@@ -1,0 +1,21 @@
+#!/bin/sh
+# Install the complete, self-contained bundle without altering existing copies.
+set -eu
+root=$(CDPATH='' cd "$(dirname "$0")/../Resources" && pwd)
+target="$HOME/Documents/Parallel.app"
+fail() {
+    /usr/bin/osascript -e 'display alert "Could not install Parallel" message "Check access to Documents and available disk space. You can also copy Parallel.app from the installer resources manually."'
+    exit 1
+}
+[ -d "$HOME/Documents" ] || /bin/mkdir -p "$HOME/Documents" || fail
+if [ -e "$target" ] || [ -L "$target" ]; then
+    /usr/bin/osascript -e 'display alert "Parallel is already in Documents" message "The existing copy was left unchanged. Move it to a different folder if you want to install another copy."'
+    /usr/bin/open -R "$target"
+    exit 0
+fi
+stage=$(/usr/bin/mktemp -d "$HOME/Documents/.parallel-install.XXXXXXXX") || fail
+/usr/bin/ditto "$root/Parallel.app" "$stage/Parallel.app" || fail
+[ ! -e "$target" ] && /bin/mv -n "$stage/Parallel.app" "$target" || fail
+/bin/rmdir "$stage" || fail
+/usr/bin/open -R "$target"
+/usr/bin/open "$target" || fail

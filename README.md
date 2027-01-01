@@ -1,172 +1,83 @@
-# Scholarly PDF Translator (OCR → bilingual DOCX/MD)
+# Parallel · PDF Translator
 
-**One‑file CLI that cleans scholarly PDFs, smart‑OCRs when needed, preserves non‑Latin scripts via masking, splits footnotes, and exports bilingual DOCX or Markdown.**
+Translate a report, class handout or scanned book on your computer. Compare each passage with its source, fix the wording and export a bilingual Word document. **No account, API key or per-page fee.**
 
-> Built around a single script (`translation.py`, see below) powered by `ocrmypdf` + `tesseract`, `pdfminer.six` / `PyPDF2`, `python-docx`, and the OpenAI API.
+[**Download the desktop project**](https://github.com/markydevs/scholarly-pdf-translator/archive/refs/heads/parallel-desktop.zip)  ·  [Example PDF](examples/Museum-visit.pdf)  ·  [How translation works](#how-translation-works)
 
----
+![Parallel showing a Spanish museum handout alongside its editable English translation](docs/parallel.png)
 
-## ✨ Features
+## Try it in a minute
 
-* **Searchable‑first, OCR‑second**: uses embedded text when reliable; otherwise triggers **Smart‑OCR** if Greek/Syriac are mentioned but missing.
-* **Robust cleanup**: removes running heads/footers and edition cruft (e.g., CSCO/PG/PL sigla, marginal line numbers), normalizes ligatures and CAPUT headings.
-* **Footnote detection**: conservative bottom‑window heuristic with density & min‑lines thresholds; siphons apparatus lines either to a Footnotes section or drops them.
-* **Multi‑script preservation**: masks long runs of **Greek/Syriac/Hebrew/Coptic/Armenian** during translation (e.g., `[[G0]]`) and restores them after.
-* **Chunking that respects paragraphs**: splits by paragraph then sentences to stay within model limits while keeping alignment sane.
-* **Bilingual export**: produces **DOCX** (two‑column table: Original / Translation) or **Markdown**; autosaves every N pages; **resume** from a page.
-* **Sentence stitching across pages**: avoids broken thoughts; optional CAPUT normalization → `CHAPTER N`.
-* **Apparatus control**: `--apparatus=keep|footnotes|drop` and inline siphoning (PG/PL/CSCO/CSEL/PO/BHG/BHL/CPG/Ibid./Cf.).
+Extract the ZIP first. The starter sets up a private Python environment in your user account on first launch. You do not need to install Python or a model server yourself.
 
----
+| Computer | Open from the extracted folder |
+| --- | --- |
+| Apple silicon Mac, macOS 15 or newer | `Start.command` |
+| Windows x64 | `Start.cmd` |
+| Linux x86-64, glibc 2.34+ with a Qt-compatible desktop | Run `sh Start.command` |
 
-## 🔧 Requirements
+The starters need internet on first use to install dependencies. They verify a pinned [uv](https://docs.astral.sh/uv/) download before running it. Keep the extracted project folder for subsequent launches. The starters and app are unsigned. Only open downloads you trust.
 
-**System:**
+1. Select **Explore a translated example**. This opens a saved Spanish-to-English result immediately, before downloading AI weights.
+2. Edit a sentence in the right column. Toggle **Include original in export** to choose bilingual or translation-only output. Export as Word, Markdown or plain text.
+3. Drop in your own PDF. Choose the language of a scan so the app can download the matching OCR pack. For text PDFs you can use automatic source detection.
+4. Choose **Translate PDF**. To test a long book, set a short page range in **Translation settings** first.
 
-* [Tesseract OCR](https://tesseract-ocr.github.io/) (with language data for `eng`, `lat`, `fra`, `ell`, `grc` as needed)
-* [`ocrmypdf`](https://ocrmypdf.readthedocs.io/) (pulls in Ghostscript & qpdf)
+## Costs and privacy
 
-**Python (3.10+) packages:**
+Both models run through llama.cpp on your computer. Pick one. The second model is optional.
 
-* `openai`, `pdfminer.six`, `PyPDF2` (fallback), `python-docx`
+| Model | One-time weight download | When to use it |
+| --- | ---: | --- |
+| [Standard · Qwen3.5 2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | 1.28 GB | Start here for everyday documents |
+| [Large · Qwen3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) | 2.74 GB | Compare difficult passages when you have more memory and time |
 
-**Python deps:**
+- The language menus contain 67 choices. Output quality varies by language, period, subject and scan quality. Test a representative page before trusting a translation.
+- PDF text, page images and glossary entries stay on your device. The app fetches missing weights from Hugging Face and OCR data from the Tesseract project on GitHub. Those hosts see ordinary download requests. Select **Use installed models only** to block app downloads.
+- The app stores model files, recognized text and completed machine translations locally. **Local files** opens the storage folder. Close the app before removing the hidden `.scholarly` directory to clear translation history. Export manual edits before leaving a document.
+- Translation uses local memory and processing time. There is no metered service or fallback to a paid provider.
 
-```bash
-pip install -r requirements.txt
+## How translation works
+
+**Reading.** PDFium extracts embedded text page by page. The reader measures vertical spacing to distinguish wrapped lines from paragraph breaks. Tesseract handles scans and retries faint pages with a different threshold. Physical page numbers are preserved.
+
+**Translation.** Inference runs in a worker thread so the window stays responsive. A local SQLite checkpoint saves each complete passage. The model fingerprint and full prompt, including the language pair and any matching glossary entries, determine reuse. Interrupted downloads can resume, and the app verifies checksums before loading the models.
+
+**Review.** The app flags missing numbers, unusually short results, unchanged passages, glossary mismatches and some missing negatives. For example, the phrase *sin flash* in the sample needs to retain “without flash.” The saved example was produced with the local 2B model. These checks can miss errors. Compare important passages with the original.
+
+**Export.** Documents follow the source page order and can include paired paragraphs, separate footnotes and right-to-left text. Output is reflowed for reading. It does not reproduce the exact page design, diagrams or complex tables.
+
+### Research options
+
+Open **Translation settings** to add your own glossary, group citation lines, separate footnotes, join split sentences or leave selected scripts untranslated. For example, `visita guiada = guided tour` is one glossary entry. Historical languages and technical terms need careful review. The optional theology glossary is a starting point.
+
+## Command line
+
+For development, use Python 3.12 on one of the desktop targets above.
+
+```sh
+python -m pip install -r requirements.txt
+python app.py
+python translation.py examples/Museum-visit.pdf --src es --tgt en --format docx
+python translation.py ./books --src fr --tgt en --format md --offline
+python translation.py scan.pdf --src ar --first-page 3 --last-page 5 --ocr always --rtl-original
+python translation.py --help
 ```
 
-**OpenAI:**
+The CLI writes to `out/` and keeps its checkpoint in `out/.scholarly/`. Run the same command again after an interruption. It reuses completed passages. With `--resume-from N` it requires cached results for earlier pages and restores them in order. Existing exports get a numbered sibling. Use `--first-page N` to intentionally translate just a later range.
 
-```bash
-export OPENAI_API_KEY=sk-...   # macOS/Linux
-# setx OPENAI_API_KEY ...      # Windows (PowerShell:  [System.Environment]::SetEnvironmentVariable(...))
+**Migrating from the earlier CLI.** The OpenAI backend and `--openai-model` were removed. Use `--model reader` or `--model scholar`. OCR now uses bundled libraries. By default, all scripts are translated, citation lines stay in place, and passages retain their source page boundaries. Enable `--preserve-scripts greek,syriac`, `--apparatus footnotes` or `--stitch-pages` when appropriate.
+
+## Test and package
+
+```sh
+python -m unittest discover -s tests -v
+python app.py --self-test
+python build.py mac
+python build.py windows
+python build.py linux
 ```
 
----
+The automated tests run offline with no weights. They cover interrupted jobs, Arabic and Armenian punctuation, paragraphs, review flags, verified downloads, Word exports and the editor. To test actual inference, run the sample CLI command above and compare the result with [the saved run](examples/translation.json).
 
-## 🚀 Quickstart
-
-```bash
-# Translate a single PDF → bilingual DOCX in ./out
-python translation.py path/to/file.pdf --tgt en --format docx
-
-# Translation‑only (no Original column) → Markdown
-python translation.py file.pdf --translation-only --format md
-
-# Force OCR for every page when the embedded text layer is unreliable
-python translation.py file.pdf --no-skip-ocr --force-ocr-all --ocr-langs "eng,lat,fra,ell,grc"
-
-# Skip front matter that looks like running heads / title pages
-python translation.py file.pdf --skip-front-matter
-
-# Resume from page 37 and autosave every 2 pages
-python translation.py file.pdf --resume-from 37 --autosave-every 2
-```
-
-Output is written to `out/<file>_translated.docx` (or `.md`).
-
----
-
-## 🧭 CLI Overview (selected flags)
-
-```text
---out-dir OUT               # default: out
---src auto|la|fr|...        # source language (auto-detect by default)
---tgt en|de|...             # target language (default: en)
---openai-model gpt-5-mini   # model id
---format docx|md            # output format
---translation-only          # one-column output (Translation only)
---rtl-original              # mark DOCX Original column RTL
---autosave-every N          # autosave cadence (pages)
---resume-from N             # resume page number
-
-# Footnotes / apparatus
---footnote-threshold 0.34   # bottom-window ratio
---footnote-min-lines 4      # min contiguous note-like lines
---footnote-density 0.72     # density of note-like lines
---footnote-split strict|none
---note-include-p-cue        # treat 'p. N' starts as note heads
---apparatus keep|footnotes|drop
-
-# Chunk sizing
---max-body-chars 2200
---max-footnote-chars 1800
-
-# OCR
---skip-ocr / --no-skip-ocr
---smart-ocr / --no-smart-ocr
---ocr-langs "eng,lat,fra,ell,grc"
---ocr-psm 4
---ocr-oversample 600
---force-ocr-all
-
-# Cleanup & headings
---extra-header-hints "CSV,OF,WORDS"
---skip-front-matter
---normalize-caput            # CAPUT ... → CHAPTER N
---stitch-pages / --no-stitch-pages
---preserve-scripts "greek,syriac,hebrew,coptic,armenian"
---verbose
-```
-
----
-
-## 🍳 Recipes
-
-* **CSCO/PG volumes with heavy apparatus → Translation w/ footnotes siphoned**
-
-  ```bash
-  python translation.py csco.pdf --apparatus footnotes --footnote-split strict --format docx
-  ```
-* **Latin prose with occasional Greek, keep apparatus in body**
-
-  ```bash
-  python translation.py text.pdf --apparatus keep --smart-ocr --ocr-langs "eng,lat,ell"
-  ```
-* **Large binder directory**
-
-  ```bash
-  python translation.py ./binder --out-dir out --autosave-every 1 --resume-from 1
-  ```
-* **Arabic/Hebrew originals (Right‑to‑Left Original column)**
-
-  ```bash
-  python translation.py arabic.pdf --rtl-original --preserve-scripts "hebrew" --format docx
-  ```
-
----
-
-## 🧠 How it works (pipeline)
-
-1. **Text layer probe** → `pdfminer.six`/`PyPDF2` extraction; ligature normalization; hyphen fix; punctuation spacing.
-2. **Smart‑OCR** → if Greek/Syriac are *mentioned* (`P. Gr.`, `SYR.`, graece) but no 3-character runs exist, OCR is used; `--force-ocr-all` is the manual override.
-3. **Edition cleanup** → strip running heads/footers and apparatus lines; conservative footnote bottom‑window split.
-4. **Headings** → detect/peel `CAPUT …`; optional `CHAPTER N` normalization.
-5. **Chunking** → paragraphs → chunks (body & notes) with max char budgets.
-6. **Translate** → mask non‑Latin runs (`[[G0]]` etc.), translate, unmask; retry on rate/429.
-7. **Export** → two‑column DOCX (or Markdown); autosave and resume.
-
----
-
-## 🧪 Troubleshooting
-
-* **OCR is “skipping” pages** → Ensure `--no-skip-ocr` if PDFs have badly embedded text layers; verify Tesseract language packs are installed.
-* **Greek/Syriac missing from output** → Keep `--preserve-scripts` to include those scripts in the masking step; make sure fonts render in your DOCX viewer.
-* **Footnotes merged into body** → lower `--footnote-threshold`, raise `--footnote-density`, or use `--footnote-split none`.
-* **Weird all‑caps lines** → CAPUT normalization is conservative; add `--extra-header-hints` terms specific to your edition.
-* **Long documents time out** → use `--autosave-every 1` and `--resume-from N` to progress safely.
-
-
----
-
-## 🤝 Contributing
-
-PRs welcome for: better page‑stitching, Syriac/Greek tokenization, EPUB export, and edition‑aware header rules.
-
----
-
-## Acknowledgments
-
-* `ocrmypdf`, `tesseract-ocr`, `pdfminer.six`, `python-docx` teams
-* Late Antique / Patristics editors whose quirks inspired the heuristics 😄
+The packaging script uses Python 3.12 and uv on a Unix build host. It creates self-contained ZIPs in `dist/` with a private interpreter and runtime. The Mac target is arm64. The Windows and Linux targets are x86-64. The model and optional OCR files download separately. See [component notices](NOTICES.md).

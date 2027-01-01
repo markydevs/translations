@@ -1,0 +1,7 @@
+*.cmd text eol=crlf
+*.command text eol=lf
+packaging_files/launch text eol=lf
+packaging_files/Install text eol=lf
+*.png binary
+*.icns binary
+*.pdf binary

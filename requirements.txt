@@ -1,4 +1,10 @@
-openai>=1.0.0
-pdfminer.six>=20231228
-PyPDF2>=3.0.0
-python-docx>=1.1.0
+# CPython 3.12. Use the upstream prebuilt inference wheels on desktop.
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38/llama_cpp_python-0.3.38-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl#sha256=9a27213ff2b65614f3a25d87cf1721829588ed475650e84ded16a8dedb033426 ; sys_platform == "linux" and platform_machine == "x86_64"
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38-metal/llama_cpp_python-0.3.38-py3-none-macosx_11_0_arm64.whl#sha256=268bc30ee8eac4f8256b2702654436d968807529225d8c64f55e63a96208e62b ; sys_platform == "darwin" and platform_machine == "arm64"
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38/llama_cpp_python-0.3.38-py3-none-win_amd64.whl#sha256=8c6a06b7128cd9dff06e9c3d918e6a7a7f95b39554a1bec12e84537df9a4bdf4 ; sys_platform == "win32" and platform_machine == "AMD64"
+pypdfium2==5.16.1
+Pillow==13.0.0
+tesserocr==2.13.0
+python-docx==1.2.0
+PySide6-Essentials==6.10.3
+certifi>=2025.11.12
